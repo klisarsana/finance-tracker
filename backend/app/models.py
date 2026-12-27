@@ -42,6 +42,21 @@ class Category(Base):
     type: Mapped[str] = mapped_column(String(25))
 
 
+class Document(Base):
+    __tablename__ = "documents"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(
+        String(12), default="processing"
+    )  # processing | ready | failed
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (CheckConstraint("amount > 0", name="ck_amount_positive"),)

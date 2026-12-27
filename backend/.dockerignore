@@ -3,3 +3,4 @@
 .env.test
 .git
 tests
+rag_data

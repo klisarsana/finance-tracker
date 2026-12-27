@@ -40,6 +40,26 @@ class CategoryOut(Out):
     type: TrxType
 
 
+class DocumentIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=20, max_length=200_000)
+
+
+class DocumentOut(Out):
+    id: str
+    title: str
+    status: str
+
+
+class QueryIn(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+
+
+class QueryOut(BaseModel):
+    answer: str
+    sources: list[str]
+
+
 class TransactionIn(BaseModel):
     category_id: int
     amount: int = Field(gt=0, le=10**15)
