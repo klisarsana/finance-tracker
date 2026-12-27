@@ -2,12 +2,14 @@
 
 import asyncio
 import os
+import re
 from collections import defaultdict
-from functools import partial
 
+import numpy as np
 from lightrag import LightRAG, QueryParam
-from lightrag.llm.openai import openai_complete_if_cache, openai_embed
+from lightrag.llm.openai import openai_complete_if_cache
 from lightrag.utils import wrap_embedding_func_with_attrs
+from openai import AsyncOpenAI
 from sqlalchemy.engine import make_url
 
 from app.config import settings
@@ -29,12 +31,12 @@ def _set_progress_env() -> None:
     )
 
 
-async def llm_func(prompt, system_prompt=None, history_message=None, **kwargs):
+async def llm_func(prompt, system_prompt=None, history_messages=None, **kwargs):
     return await openai_complete_if_cache(
         settings.llm_model,
         prompt,
         system_prompt=system_prompt,
-        history_messages=history_message or [],
+        history_messages=history_messages or [],
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key,
         **kwargs,
@@ -42,13 +44,7 @@ async def llm_func(prompt, system_prompt=None, history_message=None, **kwargs):
 
 
 def _embedding_func():
-    embed = partial(
-        openai_embed.func,
-        model=settings.embedding_model,
-        base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key,
-        embedding_dim=settings.embedding_dim,
-    )
+    client = AsyncOpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url)
 
     @wrap_embedding_func_with_attrs(
         embedding_dim=settings.embedding_dim,
@@ -56,7 +52,14 @@ def _embedding_func():
         model_name=settings.embedding_model,
     )
     async def func(texts, **kwargs):
-        return await embed(texts)
+        response = await client.embeddings.create(
+            model=settings.embedding_model,
+            input=texts,
+            dimensions=settings.embedding_dim,
+        )
+        # Gemini mengosongkan index 0, jadi None dianggap 0
+        data = sorted(response.data, key=lambda item: item.index or 0)
+        return np.array([item.embedding for item in data], dtype=np.float32)
 
     return func
 
@@ -81,6 +84,12 @@ async def get_rag(user_id: int) -> LightRAG:
         return _rags[user_id]
 
 
+def clean_answer(text: str) -> str:
+    # buang blok daftar referensi dan penanda [1] buatan LightRAG
+    text = re.split(r"\n#{1,6}\s*(?:References|Referensi)\b", text)[0]
+    return re.sub(r"\s*\[\d+(?:,\s*\d+)*\]", "", text).strip()
+
+
 async def ask(user_id: int, question: str) -> tuple[str, list[str]]:
     rag = await get_rag(user_id)
     result = await rag.aquery_llm(
@@ -90,7 +99,9 @@ async def ask(user_id: int, question: str) -> tuple[str, list[str]]:
     if result.get("status") == "failure":
         return "Saya tidak menemukan inforamsi itu di dokumenmu", []
     references = result.get("data", {}).get("references", [])
-    return result["llm_response"]["content"], [ref["file_path"] for ref in references]
+    return clean_answer(result["llm_response"]["content"]), [
+        ref["file_path"] for ref in references
+    ]
 
 
 async def close_rags() -> None:
