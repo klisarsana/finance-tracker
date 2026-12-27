@@ -13,7 +13,7 @@ class Settings(BaseSettings):
 
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_api_key: str | None = None
-    llm_model: str = "gemini-helium"
+    llm_model: str = "gemini-3.5-flash-lite"
     embedding_model: str = "gemini-embedding-2"
     embedding_dim: int = 1536  # harus <= 2000 untuk index HNSW
     rag_working_dir: str = "./rag_data"
