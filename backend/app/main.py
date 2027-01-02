@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 from app.db import engine
 from app.rag import close_rags
-from app.routers import auth, categories, rag, reports, transactions
+from app.routers import ai, auth, categories, rag, reports, transactions
 
 
 @asynccontextmanager
@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="API Keuangan", lifespan=lifespan)
-for module in (auth, categories, reports, transactions, rag):
+for module in (auth, categories, reports, transactions, rag, ai):
     app.include_router(module.router, prefix="/api/v1")
 
 
