@@ -89,9 +89,11 @@ class TransactionOut(Out):
     transaction_date: date
     note: str | None
 
+
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=500)
-    
+
+
 class AskOut(BaseModel):
     answer: str
     used: list[dict]
